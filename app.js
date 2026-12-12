@@ -109,3 +109,28 @@ $('copyWeek').onclick=async()=>{
   try{await navigator.clipboard.writeText(content);toast('Week copied')}catch{const el=document.createElement('textarea');el.value=content;document.body.append(el);el.select();try{if(!document.execCommand('copy'))throw Error();toast('Week copied')}catch{toast('Unable to copy the week')}el.remove()}
 };
 render();syncMobileNav();
+
+/* Export the full selected store scope, regardless of the search field. */
+function shoppingDownloadText(items,checked,week,scope,hideChecked){
+  const rows=items.filter(x=>!hideChecked||!checked.includes(x.id));
+  const heading='Family Table — Week '+(week+1)+' shopping list'+(scope==='All'?'':' — '+scope);
+  const sections=storeNames.map(store=>{
+    const group=rows.filter(x=>x.store===store).sort((a,b)=>Number(checked.includes(a.id))-Number(checked.includes(b.id))||a.name.localeCompare(b.name));
+    if(!group.length)return '';
+    return store+'\n'+group.map(x=>(checked.includes(x.id)?'[x] ':'[ ] ')+x.name.replace(/[\r\n]+/g,' ')+(x.quantity?' — '+x.quantity:'')).join('\n');
+  }).filter(Boolean);
+  return [heading,rows.length+' items · estimated quantities for six people',...sections.length?sections:['No items to download in this selection.']].join('\n\n')+'\n';
+}
+$('downloadList').onclick=()=>{
+  const content=shoppingDownloadText(selectedItems(),state.checked[state.week],state.week,selectedStore,state.hide);
+  const scope=selectedStore==='All'?'all-stores':selectedStore.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+  const url=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='family-table-week-'+(state.week+1)+'-'+scope+'.txt';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  toast('Shopping list exported');
+};
