@@ -73,4 +73,39 @@ $('closePicker').onclick=()=>$('mealPicker').close();
 $('mealPicker').addEventListener('click',e=>{if(e.target===$('mealPicker'))$('mealPicker').close()});
 $('pickerResults').onclick=e=>{const b=e.target.closest('[data-meal]');if(!b)return;const select=$('days').querySelector('select[data-day="'+pickerDay+'"]');$('mealPicker').close();if(select&&select.value!==b.dataset.meal){select.value=b.dataset.meal;select.dispatchEvent(new Event('change',{bubbles:true}))}const btn=$('days').querySelector('[data-pick="'+pickerDay+'"]');btn?.focus({preventScroll:true})};
 $('mealPicker').addEventListener('close',()=>{$('days').querySelector('[data-pick="'+pickerDay+'"]')?.focus({preventScroll:true})});
-render();
+
+/* The mobile planner defaults to a compact full-week view. */
+let mobileView='week';
+const mobileMQ=window.matchMedia('(max-width: 760px)');
+const baseSwitch=switchView;
+function syncMobileNav(){
+  $('planner').dataset.mobileView=mobileView;
+  const isShop=view==='planner'&&mobileView==='shop'&&mobileMQ.matches;
+  $('planNav').classList.toggle('active',view==='planner'&&!isShop);
+  $('shopNav').classList.toggle('active',isShop);
+  $('libNav').classList.toggle('active',view==='library');
+  for(const id of ['planNav','shopNav','libNav'])$(''+id).setAttribute('aria-pressed',$(id).classList.contains('active')?'true':'false');
+}
+function openSection(target){
+  mobileView=target==='shop'?'shop':'week';
+  baseSwitch(target==='library'?'library':'planner');
+  syncMobileNav();
+  window.scrollTo({top:0,behavior:'instant'});
+}
+$('planNav').onclick=()=>openSection('week');
+$('shopNav').onclick=()=>openSection('shop');
+$('shopShortcut').onclick=()=>openSection('shop');
+$('libNav').onclick=()=>openSection('library');
+mobileMQ.addEventListener?.('change',syncMobileNav);
+const priorShopRender=renderShop;
+renderShop=function(){
+  priorShopRender();
+  const checks=state.checked[state.week],left=grocery().filter(x=>!checks.includes(x.id)).length;
+  $('navCount').textContent=String(left);
+  $('shopShortcutCount').textContent=left+' left →';
+};
+$('copyWeek').onclick=async()=>{
+  const content='Week '+(state.week+1)+' · Dinner plan\n'+state.weeks[state.week].map((id,i)=>dayNames[i]+': '+meals[id][0]).join('\n');
+  try{await navigator.clipboard.writeText(content);toast('Week copied')}catch{const el=document.createElement('textarea');el.value=content;document.body.append(el);el.select();try{if(!document.execCommand('copy'))throw Error();toast('Week copied')}catch{toast('Unable to copy the week')}el.remove()}
+};
+render();syncMobileNav();
